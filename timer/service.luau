@@ -155,6 +155,20 @@ local function startCountdown(seconds)
   noctalia.state.set("timer.state", "RUNNING")
 end
 
+-- Preset buttons in the panel publish "<seconds>:<nonce>" here. The nonce keeps
+-- two clicks on the same preset distinct, so the second one still restarts.
+-- A preset always starts immediately, replacing a running or paused countdown
+-- (or dismissing a ringing alarm).
+noctalia.state.watch("timer.preset", function(value)
+  if type(value) ~= "string" then
+    return
+  end
+  local seconds = tonumber(value:match("^(%d+)"))
+  if seconds and seconds > 0 then
+    startCountdown(seconds)
+  end
+end)
+
 -- IPC entry point: noctalia msg plugin noctalia/timer:timer all <event> [payload].
 --   start <minutes>   e.g. start 40 = 40:00; ignored while a countdown is running,
 --                     so repeated calls (keybinds, shell aliases) cannot clobber

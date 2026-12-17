@@ -39,6 +39,66 @@ local function getHourglassColor()
   return HOURGLASS_COLORS[STATE]
 end
 
+-- Preset durations from the "presets" widget setting. Each entry is one of:
+--   "25"        minutes (same unit as the IPC `start` command)
+--   "1:30"      minutes:seconds
+--   "1:00:00"   hours:minutes:seconds
+--   "1h30m", "45s", "2h"   unit suffixes, combinable
+-- Entries that don't parse, or parse to zero, are skipped.
+local function parsePreset(text)
+  text = string.lower((tostring(text):gsub("%s", "")))
+  if text == "" then
+    return nil
+  end
+
+  if text:match("^%d+$") then
+    return tonumber(text) * 60
+  end
+
+  local a, b, c = text:match("^(%d+):(%d+):?(%d*)$")
+  if a then
+    if c ~= "" then
+      return tonumber(a) * 3600 + tonumber(b) * 60 + tonumber(c)
+    end
+    return tonumber(a) * 60 + tonumber(b)
+  end
+
+  local units = { h = 3600, m = 60, s = 1 }
+  local total = 0
+  local rest = text:gsub("(%d+)([hms])", function(n, u)
+    total = total + tonumber(n) * units[u]
+    return ""
+  end)
+  if rest == "" and total > 0 then
+    return total
+  end
+  return nil
+end
+
+-- Publish this placement's presets for the panel, which cannot read widget
+-- settings itself. Sent as comma-separated seconds ("300,1500"). update() may
+-- tick often, so it only publishes when this placement's list changed;
+-- onClick forces it so the clicked widget's presets win.
+local lastPresets = nil
+
+local function publishPresets(force)
+  local list = noctalia.getConfig("presets")
+  local out = {}
+  if type(list) == "table" then
+    for _, entry in ipairs(list) do
+      local seconds = parsePreset(entry)
+      if seconds and seconds > 0 then
+        table.insert(out, tostring(seconds))
+      end
+    end
+  end
+  local value = table.concat(out, ",")
+  if force or value ~= lastPresets then
+    lastPresets = value
+    noctalia.state.set("timer.presets", value)
+  end
+end
+
 local function render()
   local showCounterWhenIdle = noctalia.getConfig("show_idle_on_horizontal")
   local hourGlassColor = getHourglassColor()
@@ -71,6 +131,7 @@ end
 -- update needed for initial load
 function update()
   isVertical = barWidget.isVertical()
+  publishPresets()
   render()
 end
 
@@ -99,5 +160,7 @@ function onClick()
     noctalia.state.set("timer.cmd", "RESET")
     return
   end
+  -- re-publish so the panel shows the presets of the widget that was clicked
+  publishPresets(true)
   noctalia.togglePanel("noctalia/timer:panel")
 end
