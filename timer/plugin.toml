@@ -5,7 +5,7 @@
 # service -> headless countdown logic + state, with command handling (START/PAUSE/RESET)
 # IPC -> noctalia msg plugin noctalia/timer:timer all start <minutes>|pause|cancel
 # bar     -> declarative UI with per-placement settings; opens the panel
-# panel   -> interactive controls (typed duration input) driving the service
+# panel   -> interactive controls (typed duration input, preset buttons) driving the service
 # desktop -> keyboard-free +/- duration adjusters + a progress bar, pinned to the desktop
 #
 # All three UI entries watch noctalia.state, so they reflect and control the
@@ -13,7 +13,7 @@
 
 id = "noctalia/timer"
 name = "Timer"
-version = "1.5.1"
+version = "1.6.0"
 plugin_api = 43
 author = "noctalia"
 license = "MIT"
@@ -52,11 +52,20 @@ entry = "bar.luau"
   description_key = "settings.show_idle.description"
   default = true
 
+  # Preset durations shown as one-click start buttons in the panel.
+  # "25" = minutes, "1:30" = m:ss, "1:00:00" = h:mm:ss, or "1h30m" / "45s".
+  [[widget.setting]]
+  key = "presets"
+  type = "string_list"
+  label_key = "settings.presets.label"
+  description_key = "settings.presets.description"
+  default = []
+
 [[panel]]
 id = "panel"
 entry = "panel.luau"
 width = 320
-height = 280
+height = 340
 placement = "attached"
 position = "auto"
 open_near_click = true

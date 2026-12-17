@@ -32,6 +32,15 @@ On vertical bars, the widget shows an hourglass with the time as a tooltip.
 On horizontal bars, the widget shows the hourglass and countdown side by side,
 with an option to hide the countdown when idle.
 
+### Preset Timers
+
+Add durations to the bar widget's `presets` setting and the panel shows them as
+buttons under Reset/Start. Clicking one starts that countdown right away,
+replacing a running or paused timer (and silencing a ringing alarm). Entries
+accept `25` (minutes, like the IPC `start` command), `1:30` (m:ss), `1:00:00`
+(h:mm:ss), or unit suffixes such as `1h30m` and `45s`; anything else is skipped.
+Presets wrap four to a row and scroll when there are many.
+
 You can also open the timer panel over IPC:
 
 ```sh
@@ -81,6 +90,7 @@ without changing the current timer.
 | Setting | Type | Default | Description |
 | --- | --- | --- | --- |
 | `show_idle_on_horizontal` | `bool` | `true` | Shows or hides the countdown on horizontal bars when idle. |
+| `presets` | `string_list` | `[]` | Preset durations shown as one-click start buttons in the panel. |
 
 ### Desktop Widget
 

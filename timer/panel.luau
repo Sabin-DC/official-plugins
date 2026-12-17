@@ -6,6 +6,10 @@
 -- and start/pause/reset the timer via buttons. The input is disabled
 -- while the timer is running. The panel closes automatically on start.
 --
+-- Preset buttons (from the bar widget's "presets" setting, published by
+-- the bar as timer.presets) start a countdown of that length in one click,
+-- replacing whatever the timer is doing.
+--
 --   panel.render(tree)                 declarative UI tree
 --   panel.close()                       close the panel surface
 --   noctalia.state.set(key, value)     send commands to service
@@ -17,6 +21,66 @@ local formattedTime = "0"
 local STATE = "IDLE"
 -- used to update input value programatically
 local inputKey = 0
+-- preset durations in seconds, from timer.presets
+local presets = {}
+local PRESETS_PER_ROW = 4
+
+local function parsePresets(value)
+  local out = {}
+  if type(value) == "string" then
+    for n in value:gmatch("%d+") do
+      local seconds = tonumber(n)
+      if seconds and seconds > 0 then
+        table.insert(out, seconds)
+      end
+    end
+  end
+  return out
+end
+
+-- Compact button label: 25m, 1m30s, 1h, 1h30m, 45s
+local function presetLabel(seconds)
+  local h = seconds // 3600
+  local m = (seconds % 3600) // 60
+  local s = seconds % 60
+  local text = ""
+  if h > 0 then
+    text = text .. h .. "h"
+  end
+  if m > 0 then
+    text = text .. m .. "m"
+  end
+  if s > 0 then
+    text = text .. s .. "s"
+  end
+  return text
+end
+
+local function startPreset(seconds)
+  -- the nonce makes repeated clicks on the same preset distinct state values
+  noctalia.state.set("timer.preset", `{seconds}:{noctalia.nowMs()}`)
+end
+
+local function presetRows()
+  local rows = {}
+  local current = nil
+  for i, seconds in ipairs(presets) do
+    if (i - 1) % PRESETS_PER_ROW == 0 then
+      current = {}
+      table.insert(rows, ui.row({ gap = 8 }, current))
+    end
+    table.insert(current, ui.button({
+      key = "preset-" .. i,
+      text = presetLabel(seconds),
+      variant = "outline",
+      flexGrow = 1,
+      onClick = function()
+        startPreset(seconds)
+      end,
+    }))
+  end
+  return rows
+end
 
 local function parseDigits(digits)
   digits = digits:gsub("%s", "")
@@ -58,6 +122,11 @@ local function render()
   local btnText = STATE == "RUNNING" and noctalia.tr("ui.pause") or noctalia.tr("ui.start")
   local btnVariant = STATE == "RUNNING" and "secondary" or "primary"
 
+  local presetSection = nil
+  if #presets > 0 then
+    presetSection = ui.scroll({ flexGrow = 1, gap = 8 }, presetRows())
+  end
+
   panel.render(ui.column({ gap = 12, padding = 16 }, {
     ui.label({ text = noctalia.tr("ui.duration_label"), fontSize = 16, fontWeight = "bold", color = "primary" }),
     ui.column({ gap = 8, padding = 8, fill = "surface_container/0.4", radius = 8 }, {
@@ -93,6 +162,7 @@ local function render()
         enabled = remaining > 0
       }),
     }),
+    presetSection,
   }))
 end
 
@@ -122,6 +192,7 @@ function onOpen(_context)
   STATE = noctalia.state.get("timer.state")
   remaining = noctalia.state.get("timer.remaining")
   formattedTime = noctalia.state.get("timer.formattedTime") or "0"
+  presets = parsePresets(noctalia.state.get("timer.presets"))
   resetInputDigits()
   render()
 end
@@ -136,6 +207,11 @@ noctalia.state.watch("timer.state", function(value)
 
   STATE = value
 
+  render()
+end)
+
+noctalia.state.watch("timer.presets", function(value)
+  presets = parsePresets(value)
   render()
 end)
 
